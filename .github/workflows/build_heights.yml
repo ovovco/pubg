@@ -1,0 +1,81 @@
+name: Build Heights from PUBG API
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_matches:
+        description: "每张地图目标采集对局数（建议 15~30，越大精度越高、耗时越长）"
+        required: false
+        default: "20"
+      max_inspect:
+        description: "最多扫描候选对局数（建议 350~600）"
+        required: false
+        default: "450"
+      grid:
+        description: "高度网格精度（256=128KB/图，512=512KB/图）"
+        required: false
+        default: "256"
+      shard:
+        description: "PUBG 平台分片（PC 端填 steam）"
+        required: false
+        default: "steam"
+      maps:
+        description: "留空采集全部现役地图；或填逗号分隔ID如 erangel,miramar,rondo"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: "build-heights"
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check PUBG_API_KEY secret
+        env:
+          PUBG_API_KEY: ${{ secrets.PUBG_API_KEY }}
+        run: |
+          if [ -z "$PUBG_API_KEY" ]; then
+            echo "::error::未配置仓库密钥 PUBG_API_KEY！请前往仓库 Settings -> Secrets and variables -> Actions -> New repository secret 新增名为 PUBG_API_KEY 的密钥。"
+            exit 1
+          fi
+          echo "PUBG_API_KEY 已检测到。"
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install scientific packages
+        run: pip install numpy scipy
+
+      - name: Collect telemetry and build height.bin
+        env:
+          PUBG_API_KEY: ${{ secrets.PUBG_API_KEY }}
+          INPUT_TARGET: ${{ inputs.target_matches }}
+          INPUT_INSPECT: ${{ inputs.max_inspect }}
+          INPUT_GRID: ${{ inputs.grid }}
+          INPUT_SHARD: ${{ inputs.shard }}
+          INPUT_MAPS: ${{ inputs.maps }}
+        run: |
+          python tools/build_heights_api.py             --shard "${INPUT_SHARD:-steam}"             --grid "${INPUT_GRID:-256}"             --target-matches "${INPUT_TARGET:-20}"             --max-inspect "${INPUT_INSPECT:-450}"             --maps "${INPUT_MAPS}"             --out heights
+
+      - name: Commit and push heights to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add heights/
+          if git diff --cached --quiet; then
+            echo "heights/ 无新变动，跳过提交。"
+          else
+            git commit -m "chore(heights): update auto-collected PUBG elevation grids"
+            git push origin HEAD:main
+            echo "已提交高度数据到 main 分支，接下来将自动触发网站部署。"
+          fi
