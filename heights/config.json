@@ -1,0 +1,101 @@
+{
+  "deston": {
+    "file": "deston.bin",
+    "grid": 256,
+    "min": -1.6,
+    "max": 488.0,
+    "source": "pubg-api-telemetry",
+    "matchesUsed": 11,
+    "sampleCount": 59665,
+    "coveragePct": 20.8,
+    "updatedAt": "2026-12-17T11:45:12Z"
+  },
+  "erangel": {
+    "file": "erangel.bin",
+    "grid": 256,
+    "min": -6.3,
+    "max": 527.3,
+    "source": "pubg-api-telemetry",
+    "matchesUsed": 20,
+    "sampleCount": 94181,
+    "coveragePct": 21.2,
+    "updatedAt": "2026-12-17T11:45:12Z"
+  },
+  "karakin": {
+    "file": "karakin.bin",
+    "grid": 256,
+    "min": 0.3,
+    "max": 577.2,
+    "source": "pubg-api-telemetry",
+    "matchesUsed": 6,
+    "sampleCount": 11043,
+    "coveragePct": 7.7,
+    "updatedAt": "2026-12-17T11:45:12Z"
+  },
+  "miramar": {
+    "file": "miramar.bin",
+    "grid": 256,
+    "min": -15.5,
+    "max": 559.9,
+    "source": "pubg-api-telemetry",
+    "matchesUsed": 20,
+    "sampleCount": 87254,
+    "coveragePct": 19.8,
+    "updatedAt": "2026-12-17T11:45:12Z"
+  },
+  "paramo": {
+    "file": "paramo.bin",
+    "grid": 256,
+    "min": -149.1,
+    "max": 294.8,
+    "source": "pubg-api-telemetry",
+    "matchesUsed": 4,
+    "sampleCount": 7474,
+    "coveragePct": 5.2,
+    "updatedAt": "2026-12-17T11:45:12Z"
+  },
+  "rondo": {
+    "file": "rondo.bin",
+    "grid": 256,
+    "min": -6.0,
+    "max": 563.8,
+    "source": "pubg-api-telemetry",
+    "matchesUsed": 20,
+    "sampleCount": 78315,
+    "coveragePct": 19.2,
+    "updatedAt": "2026-12-17T11:45:12Z"
+  },
+  "sanhok": {
+    "file": "sanhok.bin",
+    "grid": 256,
+    "min": -1.5,
+    "max": 592.2,
+    "source": "pubg-api-telemetry",
+    "matchesUsed": 9,
+    "sampleCount": 32786,
+    "coveragePct": 14.7,
+    "updatedAt": "2026-12-17T11:45:12Z"
+  },
+  "taego": {
+    "file": "taego.bin",
+    "grid": 256,
+    "min": -5.1,
+    "max": 674.1,
+    "source": "pubg-api-telemetry",
+    "matchesUsed": 20,
+    "sampleCount": 82534,
+    "coveragePct": 19.8,
+    "updatedAt": "2026-12-17T11:45:12Z"
+  },
+  "vikendi": {
+    "file": "vikendi.bin",
+    "grid": 256,
+    "min": -0.6,
+    "max": 546.8,
+    "source": "pubg-api-telemetry",
+    "matchesUsed": 10,
+    "sampleCount": 91881,
+    "coveragePct": 17.5,
+    "updatedAt": "2026-12-17T11:45:12Z"
+  }
+}
