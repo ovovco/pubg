@@ -1,0 +1,77 @@
+name: Build Tiles and Deploy to Pages
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["main"]
+    paths:
+      - "index.html"
+      - "tools/tile_gen.py"
+      - ".github/workflows/deploy.yml"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Pillow
+        run: pip install pillow
+
+      - name: Download raw maps
+        run: |
+          mkdir -p raw_maps
+          # 示例：艾伦格高清底图；如需追加其他地图，请先在 pubg/api-assets 核实确切文件名
+          curl -fL --retry 3 -o raw_maps/Erangel_Main_High_Res.png \
+            "https://raw.githubusercontent.com/pubg/api-assets/master/Assets/Maps/Erangel_Main_High_Res.png"
+
+      - name: Generate tiles into dist/maps
+        run: |
+          mkdir -p dist/maps
+          python tools/tile_gen.py \
+            --id erangel \
+            --name "艾伦格 Erangel" \
+            --input raw_maps/Erangel_Main_High_Res.png \
+            --size 8000 \
+            --out dist/maps \
+            --quality 80 \
+            --version-note "api-assets"
+
+      - name: Prepare static site
+        run: |
+          cp index.html dist/index.html
+          touch dist/.nojekyll
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
