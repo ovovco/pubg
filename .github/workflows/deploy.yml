@@ -2,15 +2,18 @@ name: Build Tiles and Deploy to Pages
 
 on:
   workflow_dispatch:
+  workflow_run:
+    workflows: ["Build Heights from PUBG API"]
+    types: [completed]
   schedule:
     # 每周一 04:00 UTC（北京时间每周一 12:00）自动检测官方地图更新
-    # 如需改为每天检测可改为 "0 4 * * *"；每月1日检测可改为 "0 4 1 * *"
     - cron: "0 4 * * 1"
   push:
     branches: ["main"]
     paths:
       - "index.html"
       - "tools/tile_gen.py"
+      - "heights/**"
       - ".github/workflows/deploy.yml"
 
 permissions:
@@ -38,6 +41,7 @@ jobs:
         id: diff
         env:
           EVENT_NAME: ${{ github.event_name }}
+          WF_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
           GH_TOKEN: ${{ github.token }}
           BASE_URL: ${{ steps.pages.outputs.base_url }}
         run: |
@@ -50,6 +54,7 @@ jobs:
 
           API_URL = "https://api.github.com/repos/pubg/api-assets/commits?path=Assets/Maps&per_page=1"
           event_name = os.environ.get("EVENT_NAME", "")
+          wf_conclusion = os.environ.get("WF_CONCLUSION", "")
           token = os.environ.get("GH_TOKEN", "").strip()
           base_url = os.environ.get("BASE_URL", "").strip().rstrip("/")
           out_path = os.environ["GITHUB_OUTPUT"]
@@ -82,6 +87,16 @@ jobs:
           write_output("upstream_sha", latest_sha)
           write_output("upstream_date", latest_date)
           print(f"上游 Assets/Maps 最新提交: {latest_sha or '获取失败'} ({latest_date or '未知时间'})", flush=True)
+
+          # 联动触发：只有高度图采集任务成功完成才部署
+          if event_name == "workflow_run":
+              if wf_conclusion == "success":
+                  print("高度图采集任务成功完成，自动启动站点部署。", flush=True)
+                  write_output("should_build", "true")
+              else:
+                  print(f"高度图采集任务状态为 {wf_conclusion}，跳过本次部署。", flush=True)
+                  write_output("should_build", "false")
+              raise SystemExit(0)
 
           # 手动触发或推送代码：始终执行构建部署
           if event_name != "schedule":
@@ -142,6 +157,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: main
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -151,13 +168,14 @@ jobs:
       - name: Install Pillow
         run: pip install pillow
 
-      - name: Download and tile all maps
+      - name: Download and tile all maps (with optional heights/)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           python - <<'EOF'
           import json
           import os
+          import shutil
           import subprocess
           import sys
           import urllib.error
@@ -187,6 +205,17 @@ jobs:
               ("karakin", "卡拉金 Karakin", ["karakin", "summerland"], 2000),
               ("haven",   "褐湾 Haven",     ["haven", "heaven"],   1000),
           ]
+
+          def load_heights_config():
+              cfg_path = Path("heights/config.json")
+              if not cfg_path.exists():
+                  return {}
+              try:
+                  data = json.loads(cfg_path.read_text(encoding="utf-8"))
+                  return data if isinstance(data, dict) else {}
+              except Exception as e:
+                  print(f"::warning::读取 heights/config.json 失败 ({e})，将仅生成 2D 地图。", flush=True)
+                  return {}
 
           def fetch_listing():
               base_headers = {
@@ -273,10 +302,14 @@ jobs:
               raw_dir.mkdir(parents=True, exist_ok=True)
               out_dir.mkdir(parents=True, exist_ok=True)
 
+              heights_cfg = load_heights_config()
+              if heights_cfg:
+                  print(f"已检测到 heights/config.json，包含 {len(heights_cfg)} 张地图高度配置。", flush=True)
+
               files = fetch_listing()
               print(f"已读取 {DIR_PATH}，共 {len(files)} 个文件条目。", flush=True)
 
-              built, skipped = [], []
+              built, skipped, with_elev = [], [], []
               for map_id, disp_name, prefixes, size_m in MAPS:
                   print(f"\n=== 处理地图: {disp_name} ({map_id}) ===", flush=True)
                   candidates = pick_candidates(files, prefixes)
@@ -304,7 +337,7 @@ jobs:
 
                   fname, dest = downloaded
                   tag = "High_Res" if "high" in fname.lower() else ("Low_Res" if "low" in fname.lower() else "map")
-                  res = subprocess.run([
+                  cmd = [
                       sys.executable, "tools/tile_gen.py",
                       "--id", map_id,
                       "--name", disp_name,
@@ -313,7 +346,21 @@ jobs:
                       "--out", str(out_dir),
                       "--quality", "75",
                       "--version-note", f"api-assets ({tag})",
-                  ], check=False)
+                  ]
+
+                  # 检查是否配置了 PNG 高度图（路线 B）
+                  h_meta = heights_cfg.get(map_id) if isinstance(heights_cfg.get(map_id), dict) else None
+                  h_file = Path("heights") / h_meta["file"] if (h_meta and h_meta.get("file")) else None
+                  if h_file and h_file.exists() and h_file.suffix.lower() in (".png", ".tif", ".tiff", ".jpg", ".jpeg"):
+                      cmd += [
+                          "--heightmap", str(h_file),
+                          "--elev-grid", str(int(h_meta.get("grid", 512))),
+                          "--min-elev", str(float(h_meta.get("min", 0.0))),
+                          "--max-elev", str(float(h_meta.get("max", 300.0))),
+                      ]
+                      with_elev.append(f"{map_id}(PNG)")
+
+                  res = subprocess.run(cmd, check=False)
                   if dest.exists():
                       dest.unlink()
 
@@ -323,10 +370,30 @@ jobs:
                       skipped.append((map_id, msg))
                       continue
 
+                  # 检查是否配置了已生成的二进制 .bin 高度网格（路线 A）
+                  if h_file and h_file.exists() and h_file.suffix.lower() == ".bin":
+                      target_bin = out_dir / map_id / "height.bin"
+                      shutil.copy2(h_file, target_bin)
+                      manifest_path = out_dir / "manifest.json"
+                      mdata = json.loads(manifest_path.read_text(encoding="utf-8"))
+                      for entry in mdata.get("maps", []):
+                          if entry.get("id") == map_id:
+                              entry["elevation"] = {
+                                  "file": "height.bin",
+                                  "grid": int(h_meta.get("grid", 256)),
+                                  "min": float(h_meta.get("min", 0.0)),
+                                  "max": float(h_meta.get("max", 300.0)),
+                              }
+                              break
+                      manifest_path.write_text(json.dumps(mdata, ensure_ascii=False, indent=2), encoding="utf-8")
+                      with_elev.append(f"{map_id}(API-BIN)")
+                      print(f"  [3D 海拔] 已注入 {target_bin} ({h_meta.get('min')}m ~ {h_meta.get('max')}m)", flush=True)
+
                   built.append(f"{map_id} <- {fname}")
 
               print("\n================ 构建汇总 ================", flush=True)
               print(f"成功 ({len(built)}): " + (", ".join(built) if built else "无"), flush=True)
+              print(f"已启用 3D 自动海拔 ({len(with_elev)}): " + (", ".join(with_elev) if with_elev else "暂无"), flush=True)
               if skipped:
                   print(f"跳过 ({len(skipped)}):", flush=True)
                   for mid, reason in skipped:
