@@ -36,9 +36,31 @@ jobs:
       - name: Download raw maps
         run: |
           mkdir -p raw_maps
-          # 示例：艾伦格高清底图；如需追加其他地图，请先在 pubg/api-assets 核实确切文件名
-          curl -fL --retry 3 -o raw_maps/Erangel_Main_High_Res.png \
+          OUT="raw_maps/Erangel_Main_High_Res.png"
+          OK=0
+          for URL in \
+            "https://media.githubusercontent.com/media/pubg/api-assets/master/Assets/Maps/Erangel_Main_High_Res.png" \
             "https://raw.githubusercontent.com/pubg/api-assets/master/Assets/Maps/Erangel_Main_High_Res.png"
+          do
+            echo "尝试下载: $URL"
+            if curl -fL --retry 3 --connect-timeout 20 -o "$OUT" "$URL"; then
+              ls -lh "$OUT"
+              file "$OUT" || true
+              if python -c "import sys; from PIL import Image; Image.MAX_IMAGE_PIXELS=None; im=Image.open(sys.argv[1]); im.load(); print(f'校验通过: format={im.format}, size={im.size}, mode={im.mode}')" "$OUT"; then
+                OK=1
+                break
+              else
+                echo "当前下载内容不是有效图片，前 300 字节如下："
+                python -c "import sys; print(repr(open(sys.argv[1],'rb').read(300)))" "$OUT"
+              fi
+            else
+              echo "下载失败，继续尝试备用地址..."
+            fi
+          done
+          if [ "$OK" -ne 1 ]; then
+            echo "ERROR: 所有地址均未获取到有效 PNG 原图，请改用 GitHub Releases 托管原图或核对源文件路径。"
+            exit 1
+          fi
 
       - name: Generate tiles into dist/maps
         run: |
