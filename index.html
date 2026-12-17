@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <meta name="description" content="PUBG 绝地求生迫击炮战术火控测距终端 · Dragon_Fury 游戏公会 · 公会QQ群：323655570" />
 <title>PUBG 迫击炮战术火控终端 · Dragon_Fury 公会</title>
 <!-- 若面向国内玩家，建议将 Leaflet 1.9.4 下载至 ./vendor/leaflet/ 后改为本地引用 -->
@@ -19,56 +19,147 @@
     --amber: #ffb020;
     --danger: #ff5c5c;
   }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; overflow: hidden; }
-  body { display: grid; grid-template-columns: 1fr 360px; }
-  @media (max-width: 900px) {
-    body { grid-template-columns: 1fr; grid-template-rows: 54vh 1fr; }
-    aside { border-left: none; border-top: 1px solid var(--line); }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    height: 100vh;
+    height: 100dvh;
+    height: var(--app-h, 100dvh);
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    overflow: hidden;
+    overscroll-behavior: none;
+    -webkit-text-size-adjust: 100%;
   }
+  body { display: grid; grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: minmax(0, 1fr); }
 
-  #stage { position: relative; background: #070a0e; overflow: hidden; }
+  #stage { position: relative; min-width: 0; min-height: 0; background: #070a0e; overflow: hidden; }
   #map { width: 100%; height: 100%; background: #070a0e; }
-  .leaflet-container { background: #070a0e; cursor: crosshair; }
+  .leaflet-container { background: #070a0e; cursor: crosshair; touch-action: none; }
+
+  .map-top-tools {
+    display: none;
+    position: absolute;
+    top: max(10px, env(safe-area-inset-top));
+    right: max(10px, env(safe-area-inset-right));
+    z-index: 1050;
+    align-items: center;
+    gap: 6px;
+    max-width: calc(100% - 62px);
+  }
+  .mobile-pill {
+    display: none;
+    background: rgba(8, 12, 17, 0.88);
+    backdrop-filter: blur(6px);
+    border: 1px solid rgba(56, 229, 157, 0.5);
+    color: var(--accent);
+    border-radius: 999px;
+    padding: 5px 10px;
+    font-size: 11.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+  }
+  .mobile-pill.warn { border-color: rgba(255, 176, 32, 0.65); color: var(--amber); }
+  .mobile-pill.bad { border-color: rgba(255, 92, 92, 0.65); color: var(--danger); }
+  .expand-btn {
+    width: auto;
+    flex-shrink: 0;
+    padding: 5px 10px;
+    font-size: 11.5px;
+    font-weight: 600;
+    border-radius: 999px;
+    background: rgba(16, 22, 30, 0.9);
+    backdrop-filter: blur(6px);
+    border: 1px solid #304259;
+    color: var(--text);
+    white-space: nowrap;
+  }
 
   .hud-bar {
-    position: absolute; left: 12px; bottom: 12px; right: 12px; z-index: 600;
-    background: rgba(8, 12, 17, 0.84); backdrop-filter: blur(6px);
-    border: 1px solid var(--line); border-radius: 8px;
-    padding: 7px 12px; font-size: 12px; color: var(--muted);
-    display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-    pointer-events: none; font-variant-numeric: tabular-nums;
+    position: absolute;
+    left: max(10px, env(safe-area-inset-left));
+    right: max(10px, env(safe-area-inset-right));
+    bottom: max(10px, env(safe-area-inset-bottom));
+    z-index: 900;
+    background: rgba(8, 12, 17, 0.84);
+    backdrop-filter: blur(6px);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    pointer-events: none;
+    font-variant-numeric: tabular-nums;
   }
   .hud-bar b { color: var(--text); font-weight: 600; }
+  #hoverInfo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #zoomInfo { flex-shrink: 0; white-space: nowrap; }
 
   #emptyOverlay {
-    position: absolute; inset: 0; z-index: 700; display: none;
-    align-items: center; justify-content: center; padding: 24px;
-    background: rgba(8, 12, 17, 0.94);
+    position: absolute; inset: 0; z-index: 1200; display: none;
+    align-items: center; justify-content: center; padding: 20px;
+    background: rgba(8, 12, 17, 0.94); overflow-y: auto;
   }
   .empty-card {
-    max-width: 500px; border: 1px dashed #3a4c66; border-radius: 12px;
-    background: var(--panel); padding: 22px; line-height: 1.7; font-size: 13px; color: var(--muted);
+    max-width: 500px; width: 100%; border: 1px dashed #3a4c66; border-radius: 12px;
+    background: var(--panel); padding: 20px; line-height: 1.7; font-size: 13px; color: var(--muted);
+    overflow-wrap: anywhere;
   }
   .empty-card h3 { color: var(--text); margin-bottom: 8px; font-size: 16px; }
   .empty-card code { background: #080c11; color: var(--accent); padding: 2px 6px; border-radius: 4px; font-size: 12px; }
 
-  .mortar-pin, .target-pin, .block-pin {
-    border-radius: 50%; display: flex; align-items: center; justify-content: center;
-    font-weight: 800; font-size: 11px; box-shadow: 0 0 0 2px rgba(0,0,0,0.6), 0 0 12px rgba(0,0,0,0.5);
+  /* 标点：外层扩大触控热区，内层保持视觉精致 */
+  .pin-wrap {
+    background: transparent;
+    border: none;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
   }
-  .mortar-pin { width: 18px; height: 18px; background: var(--accent); color: #05140d; border: 2px solid #fff; }
-  .target-pin { width: 18px; height: 18px; background: var(--danger); color: #fff; border: 2px solid #fff; }
-  .block-pin { width: 20px; height: 20px; background: var(--amber); color: #191000; border: 2px solid #fff; font-size: 13px; }
+  .mortar-dot, .target-dot, .block-dot {
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 11px;
+    box-shadow: 0 0 0 2px rgba(0,0,0,0.6), 0 0 12px rgba(0,0,0,0.5);
+  }
+  .mortar-dot { width: 20px; height: 20px; background: var(--accent); color: #05140d; border: 2px solid #fff; }
+  .target-dot { width: 20px; height: 20px; background: var(--danger); color: #fff; border: 2px solid #fff; }
+  .block-dot  { width: 20px; height: 20px; background: var(--amber); color: #191000; border: 2px solid #fff; font-size: 13px; }
 
   aside {
-    background: var(--panel); border-left: 1px solid var(--line);
-    padding: 14px 16px; display: flex; flex-direction: column; gap: 11px; overflow-y: auto;
+    min-width: 0;
+    min-height: 0;
+    background: var(--panel);
+    border-left: 1px solid var(--line);
+    padding: 14px 16px max(16px, env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
   }
+  aside > * { flex-shrink: 0; }
+
   .brand { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
-  .brand h1 { font-size: 16px; letter-spacing: 0.6px; color: var(--accent); }
-  .brand .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
-  .badge { font-size: 10px; border: 1px solid #2b4c3d; color: var(--accent); background: rgba(56,229,157,0.08); padding: 2px 7px; border-radius: 999px; white-space: nowrap; }
+  .brand-text { min-width: 0; }
+  .brand h1 { font-size: 16px; letter-spacing: 0.6px; color: var(--accent); line-height: 1.25; }
+  .brand .sub { font-size: 11px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
+  .badge { font-size: 10px; border: 1px solid #2b4c3d; color: var(--accent); background: rgba(56,229,157,0.08); padding: 2px 7px; border-radius: 999px; white-space: nowrap; flex-shrink: 0; }
 
   /* 公会信息卡片 */
   .clan-card {
@@ -80,7 +171,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
+    gap: 8px;
   }
   .clan-main { display: flex; align-items: center; gap: 9px; min-width: 0; }
   .clan-icon {
@@ -92,9 +183,9 @@
     display: flex; align-items: center; justify-content: center;
   }
   .clan-info { min-width: 0; line-height: 1.35; }
-  .clan-label { font-size: 10px; letter-spacing: 0.4px; color: var(--muted); }
+  .clan-label { font-size: 10px; letter-spacing: 0.3px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .clan-name { font-size: 14px; font-weight: 700; color: var(--text); letter-spacing: 0.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .clan-qq { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 1px; }
+  .clan-qq { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 1px; white-space: nowrap; }
   .clan-qq b { color: var(--amber); font-weight: 700; }
   .btn-clan {
     width: auto; flex-shrink: 0; white-space: nowrap;
@@ -103,51 +194,122 @@
     border: 1px solid rgba(255,176,32,0.55);
     color: var(--amber);
   }
-  .btn-clan:hover { border-color: var(--amber); background: rgba(255,176,32,0.22); }
 
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; min-width: 0; }
   label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 5px; }
   select, input[type="number"], button {
-    width: 100%; background: #141d28; color: var(--text);
+    width: 100%; min-width: 0; background: #141d28; color: var(--text);
     border: 1px solid #2a394e; border-radius: 7px; padding: 7px 10px; font-size: 13px;
   }
-  button { cursor: pointer; font-weight: 600; transition: 0.14s; }
-  button:hover { border-color: var(--accent); }
+  button { cursor: pointer; font-weight: 600; transition: 0.14s; touch-action: manipulation; }
   button:disabled { opacity: 0.45; cursor: not-allowed; }
+  @media (hover: hover) {
+    button:hover { border-color: var(--accent); }
+    .btn-clan:hover { border-color: var(--amber); background: rgba(255,176,32,0.22); }
+    .expand-btn:hover { border-color: var(--accent); }
+  }
+  button:active { opacity: 0.85; }
   .btn-primary { background: rgba(56,229,157,0.14); border-color: var(--accent); color: var(--accent); }
   .btn-amber { background: rgba(255,176,32,0.14); border-color: var(--amber); color: var(--amber); }
 
-  .pills { display: flex; gap: 6px; margin-top: 8px; }
-  .pills button { padding: 6px 4px; font-size: 11.5px; }
+  .pills { display: flex; gap: 5px; margin-top: 8px; }
+  .pills button { width: auto; flex: 1 0 auto; padding: 6px 6px; font-size: 11.5px; white-space: nowrap; }
   .pills button.active { background: rgba(56,229,157,0.18); border-color: var(--accent); color: var(--accent); }
-  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
-  .row3 { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 6px; }
+  .row2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .row3 { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
+  .row3 button { padding: 8px 6px; font-size: 12px; white-space: nowrap; }
 
-  .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
-  .m { background: #111822; border: 1px solid #1e2a3a; border-radius: 8px; padding: 8px 9px; }
-  .m.span2 { grid-column: span 2; display: flex; justify-content: space-between; align-items: baseline; padding: 10px 12px; background: #0f1c18; border-color: #214034; }
-  .m .k { font-size: 11px; color: var(--muted); }
-  .m .v { font-size: 19px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .m { background: #111822; border: 1px solid #1e2a3a; border-radius: 8px; padding: 8px 9px; min-width: 0; }
+  .m.span2 { grid-column: span 2; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 10px 12px; background: #0f1c18; border-color: #214034; }
+  .m .k { font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .m .v { font-size: 19px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .m.span2 .v { font-size: 30px; margin-top: 0; }
   .ok { color: var(--accent); }
   .warn { color: var(--amber); }
   .bad { color: var(--danger); }
 
-  #statusText { font-size: 12px; line-height: 1.5; margin-top: 8px; padding: 6px 8px; border-radius: 6px; background: #111822; border: 1px solid #1e2a3a; }
+  #statusText { font-size: 12px; line-height: 1.5; margin-top: 8px; padding: 6px 8px; border-radius: 6px; background: #111822; border: 1px solid #1e2a3a; overflow-wrap: anywhere; }
   #profileCanvas { width: 100%; height: 138px; display: block; background: #090e14; border-radius: 7px; border: 1px solid #1c2736; }
-  input[type="range"] { width: 100%; accent-color: var(--accent); }
-  .small { font-size: 11px; color: var(--muted); line-height: 1.5; }
+  input[type="range"] { width: 100%; height: 28px; accent-color: var(--accent); touch-action: pan-x; cursor: pointer; }
+  .small { font-size: 11px; color: var(--muted); line-height: 1.5; overflow-wrap: anywhere; }
+
   #toast {
-    position: fixed; left: 50%; top: 16px; transform: translateX(-50%); z-index: 1000;
-    background: #14221d; border: 1px solid var(--accent); color: var(--accent);
-    padding: 7px 14px; border-radius: 8px; font-size: 12px; opacity: 0; pointer-events: none; transition: 0.2s;
+    position: fixed;
+    left: 50%;
+    top: max(14px, env(safe-area-inset-top));
+    transform: translateX(-50%);
+    z-index: 1500;
+    max-width: calc(100vw - 24px);
+    width: max-content;
+    text-align: center;
+    background: #14221d;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    padding: 7px 14px;
+    border-radius: 8px;
+    font-size: 12px;
+    line-height: 1.4;
+    opacity: 0;
+    pointer-events: none;
+    transition: 0.2s;
   }
   #toast.show { opacity: 1; }
+
+  /* 移动端与窄屏适配 */
+  @media (max-width: 900px) {
+    body {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(210px, 46%) minmax(0, 1fr);
+    }
+    body.map-expanded {
+      grid-template-rows: minmax(0, 1fr);
+    }
+    body.map-expanded aside { display: none; }
+
+    .map-top-tools { display: flex; }
+    .leaflet-top.leaflet-left {
+      top: max(4px, env(safe-area-inset-top));
+      left: max(4px, env(safe-area-inset-left));
+    }
+    .hud-bar {
+      left: max(8px, env(safe-area-inset-left));
+      right: max(8px, env(safe-area-inset-right));
+      bottom: max(8px, env(safe-area-inset-bottom));
+      padding: 4px 8px;
+      font-size: 11px;
+    }
+
+    aside {
+      border-left: none;
+      border-top: 1px solid var(--line);
+      padding: 10px 10px max(22px, calc(14px + env(safe-area-inset-bottom)));
+      gap: 8px;
+    }
+    .brand h1 { font-size: 15px; }
+    .clan-card { padding: 8px 10px; }
+    .clan-icon { width: 30px; height: 30px; }
+    .clan-name { font-size: 13.5px; }
+    .clan-qq { font-size: 11px; }
+    .btn-clan { padding: 6px 8px; font-size: 11px; }
+
+    .card { padding: 9px 10px; }
+    /* 16px 字号避免 iOS Safari 聚焦自动放大页面 */
+    select, input[type="number"] { font-size: 16px; padding: 6px 9px; }
+    .pills button { padding: 7px 5px; font-size: 11px; }
+    .m.span2 .v { font-size: 26px; }
+    .m .v { font-size: 17px; }
+    #profileCanvas { height: 120px; }
+  }
 </style>
 </head>
 <body>
 <div id="stage">
   <div id="map"></div>
+  <div id="mapTopTools" class="map-top-tools">
+    <div id="mobilePill" class="mobile-pill"></div>
+    <button id="expandMapBtn" class="expand-btn" type="button">展开地图</button>
+  </div>
   <div id="emptyOverlay">
     <div class="empty-card">
       <h3 id="emptyTitle">未读取到地图清单</h3>
@@ -155,14 +317,14 @@
     </div>
   </div>
   <div class="hud-bar">
-    <span id="hoverInfo">移动鼠标查看坐标（左键标点，标点支持拖拽微调）</span>
+    <span id="hoverInfo">移动鼠标查看坐标（左键标点，支持拖拽微调）</span>
     <span id="zoomInfo">缩放 --</span>
   </div>
 </div>
 
 <aside>
   <div class="brand">
-    <div>
+    <div class="brand-text">
       <h1>PUBG MORTAR FCS</h1>
       <div class="sub">Dragon_Fury 公会 · 超清瓦片火控终端</div>
     </div>
@@ -190,10 +352,10 @@
     <label for="mapSelect">选择地图</label>
     <select id="mapSelect"></select>
     <div class="pills">
-      <button id="modeAuto" class="active" title="依次设置炮位与目标">自动轮换</button>
-      <button id="modeMortar">设炮位(绿)</button>
-      <button id="modeTarget">设目标(红)</button>
-      <button id="clearBtn">清空</button>
+      <button id="modeAuto" class="active" type="button" title="依次设置炮位与目标">自动轮换</button>
+      <button id="modeMortar" type="button">设炮位(绿)</button>
+      <button id="modeTarget" type="button">设目标(红)</button>
+      <button id="clearBtn" type="button">清空</button>
     </div>
     <div id="mapMeta" class="small" style="margin-top:6px;">等待加载清单…</div>
   </div>
@@ -227,14 +389,14 @@
   <div class="card">
     <label>高低差 Δh = 目标海拔 - 炮位海拔：<b id="dhValLabel">0 m</b></label>
     <div id="dhToggleWrap" class="pills" style="display:none; margin-top:2px; margin-bottom:8px;">
-      <button id="dhModeAuto" class="active">自动海拔(height.bin)</button>
-      <button id="dhModeManual">手动微调</button>
+      <button id="dhModeAuto" class="active" type="button">自动海拔(height.bin)</button>
+      <button id="dhModeManual" type="button">手动微调</button>
     </div>
     <div id="dhManualBox">
       <input id="dhRange" type="range" min="-200" max="200" value="0" step="1" />
       <div class="row2" style="margin-top:6px;">
         <input id="dhInput" type="number" min="-300" max="300" value="0" step="1" />
-        <button id="dhReset">归零 (平地)</button>
+        <button id="dhReset" type="button">归零 (平地)</button>
       </div>
     </div>
     <div id="outElev" class="small" style="margin-top:6px;">正值=低打高（调大密位），负值=高打低（调小密位）。</div>
@@ -247,9 +409,9 @@
 
   <div class="card">
     <div class="row3">
-      <button id="fireBtn" class="btn-amber">发射倒计时</button>
-      <button id="ttsBtn">语音播报</button>
-      <button id="shareBtn" class="btn-primary">复制链接</button>
+      <button id="fireBtn" class="btn-amber" type="button">发射倒计时</button>
+      <button id="ttsBtn" type="button">语音播报</button>
+      <button id="shareBtn" class="btn-primary" type="button">复制链接</button>
     </div>
     <div class="small" style="margin-top:7px;">
       提示：按无空气阻力高抛近似解算（R<sub>max</sub> = 700 m，盲区 121 m）。如后续游戏补丁修改弹道参数，在源码顶部调整 <code>PHYSICS</code> 常量即可。纯网页计算，不读取游戏进程。
@@ -282,6 +444,7 @@ PHYSICS.V0 = Math.sqrt(PHYSICS.R_MAX * PHYSICS.G);
 // ========== 状态 ==========
 let manifest = null;
 let currentEntry = null;
+let currentBounds = null;
 let map = null;
 let rangeLayer = null;
 let mortarMarker = null;
@@ -296,6 +459,27 @@ let elevView = null;
 let lastResult = null;
 let countdownTimer = null;
 let audioCtx = null;
+
+const isMobileLayout = () => window.innerWidth <= 900;
+const isCoarsePointer = () => Boolean(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+
+// 兼容老版移动端 WebView / Safari / 微信内置浏览器视口高度
+function syncViewportHeight(force = false) {
+  if (!force) {
+    const active = document.activeElement;
+    if (active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA")) return;
+  }
+  document.documentElement.style.setProperty("--app-h", `${window.innerHeight}px`);
+}
+syncViewportHeight(true);
+
+function setDefaultHoverTip() {
+  document.getElementById("hoverInfo").textContent =
+    (isCoarsePointer() || isMobileLayout())
+      ? "点按标点 · 拖拽圆点微调"
+      : "移动鼠标查看坐标（左键标点，支持拖拽微调）";
+}
+setDefaultHoverTip();
 
 // ========== 工具函数 ==========
 function showToast(msg) {
@@ -314,6 +498,43 @@ function showOverlay(title, htmlText) {
 
 function hideOverlay() {
   document.getElementById("emptyOverlay").style.display = "none";
+}
+
+function updateZoomText() {
+  if (!map || !currentEntry) return;
+  const z = Number(map.getZoom().toFixed(1));
+  document.getElementById("zoomInfo").textContent = isMobileLayout()
+    ? `z${z} / z${currentEntry.maxZoom}`
+    : `层级 z${z} / 原生 z${currentEntry.maxZoom}`;
+}
+
+function updateCoordHud(label, pt) {
+  if (!currentEntry || !pt) return;
+  const z = elevView ? sampleElevation(pt.x, pt.y, currentEntry) : null;
+  const elevStr = z !== null ? ` ｜ <b>${z.toFixed(0)}m</b>` : "";
+  document.getElementById("hoverInfo").innerHTML =
+    `${label} X:<b>${Math.round(pt.x)}</b> Y:<b>${Math.round(pt.y)}</b>${elevStr}`;
+}
+
+function applyFitAndMinZoom(refit = false) {
+  if (!map || !currentBounds) return;
+  const mobile = isMobileLayout();
+  const padPt = mobile ? L.point(20, 82) : L.point(24, 24);
+  const fitOpts = mobile
+    ? { paddingTopLeft: [10, 48], paddingBottomRight: [10, 34] }
+    : { padding: [12, 12] };
+
+  map.setMinZoom(-3);
+  const exactFitZoom = map.getBoundsZoom(currentBounds, false, padPt);
+  const minZ = Math.min(0, Math.floor(exactFitZoom * 2) / 2 - 0.5);
+  map.setMinZoom(minZ);
+
+  if (refit) {
+    map.fitBounds(currentBounds, fitOpts);
+  } else if (map.getZoom() < minZ) {
+    map.setZoom(minZ);
+  }
+  updateZoomText();
 }
 
 function metersToLatLng(mx, my, entry) {
@@ -356,4 +577,633 @@ function sampleElevation(mx, my, entry) {
 function solveMortar(dist, dh) {
   const R = PHYSICS.R_MAX;
   if (dist < 1) return { valid: false, reason: "炮位与目标过近" };
-  const disc = 1 -
+  const disc = 1 - (dist * dist) / (R * R) - (2 * dh) / R;
+  if (disc < 0) return { valid: false, reason: "超出当前高低差下的最大射程" };
+  const u = (R / dist) * (1 + Math.sqrt(disc));
+  const sin2t = (2 * u) / (1 + u * u);
+  const dial = R * sin2t;
+  const time = (dist * Math.sqrt(1 + u * u)) / PHYSICS.V0;
+  const apexRel = (R / 2) * ((u * u) / (1 + u * u));
+  if (dial < PHYSICS.MIN_RANGE) {
+    return { valid: false, reason: `低于最小盲区 (${PHYSICS.MIN_RANGE} m)`, dial, time, u, apexRel };
+  }
+  if (dial > R + 0.05) {
+    return { valid: false, reason: `超出最大密位 (${R} m)`, dial, time, u, apexRel };
+  }
+  return { valid: true, dial, time, u, apexRel };
+}
+
+function checkOcclusion(m, t, hMortar, res, entry) {
+  if (!elevView || !entry.elevation || !res || typeof res.u !== "number") return null;
+  const dist = Math.hypot(t.x - m.x, t.y - m.y);
+  const steps = 80;
+  for (let i = 3; i <= steps - 3; i++) {
+    const frac = i / steps;
+    const xi = dist * frac;
+    const zProj = hMortar + xi * res.u - (xi * xi * (1 + res.u * res.u)) / (2 * PHYSICS.R_MAX);
+    const px = m.x + (t.x - m.x) * frac;
+    const py = m.y + (t.y - m.y) * frac;
+    const zTerrain = sampleElevation(px, py, entry);
+    if (zTerrain !== null && zProj < zTerrain) {
+      return { frac, xi, x: px, y: py, zTerrain, zProj };
+    }
+  }
+  return null;
+}
+
+// ========== 渲染与计算 ==========
+function setClickMode(m) {
+  clickMode = m;
+  document.getElementById("modeAuto").classList.toggle("active", m === "auto");
+  document.getElementById("modeMortar").classList.toggle("active", m === "mortar");
+  document.getElementById("modeTarget").classList.toggle("active", m === "target");
+}
+
+function setDhMode(m) {
+  dhMode = m;
+  document.getElementById("dhModeAuto").classList.toggle("active", m === "auto");
+  document.getElementById("dhModeManual").classList.toggle("active", m === "manual");
+  document.getElementById("dhManualBox").style.display = m === "manual" ? "block" : "none";
+  updateCalculation();
+}
+
+function syncManualDh(val) {
+  const v = Math.max(-300, Math.min(300, parseFloat(val) || 0));
+  document.getElementById("dhRange").value = Math.max(-200, Math.min(200, v));
+  document.getElementById("dhInput").value = v;
+  updateCalculation();
+}
+
+function refreshMarkersAndRings(syncPins = true) {
+  if (!map || !currentEntry) return;
+  rangeLayer.clearLayers();
+  if (blockMarker) { map.removeLayer(blockMarker); blockMarker = null; }
+  if (firingLine) { map.removeLayer(firingLine); firingLine = null; }
+
+  if (mortarM) {
+    const ml = metersToLatLng(mortarM.x, mortarM.y, currentEntry);
+    if (!mortarMarker) {
+      mortarMarker = L.marker(ml, {
+        draggable: true,
+        icon: L.divIcon({
+          className: "pin-wrap",
+          html: '<div class="mortar-dot">M</div>',
+          iconSize: [36, 36],
+          iconAnchor: [18, 18],
+        }),
+      }).addTo(map);
+      mortarMarker.on("drag", (e) => {
+        mortarM = latLngToMeters(e.target.getLatLng(), currentEntry);
+        updateCoordHud("炮位", mortarM);
+        updateCalculation(false);
+      });
+    } else if (syncPins) {
+      mortarMarker.setLatLng(ml);
+    }
+
+    [200, 300, 400, 500, 600].forEach((r) => {
+      L.circle(ml, {
+        radius: metersToCrsRadius(r, currentEntry),
+        color: "rgba(56,229,157,0.22)", weight: 1, dashArray: "3 5", fill: false, interactive: false,
+      }).addTo(rangeLayer);
+    });
+    L.circle(ml, {
+      radius: metersToCrsRadius(PHYSICS.R_MAX, currentEntry),
+      color: "rgba(56,229,157,0.85)", weight: 1.8, dashArray: "6 5", fill: true,
+      fillColor: "#38e59d", fillOpacity: 0.03, interactive: false,
+    }).addTo(rangeLayer);
+    L.circle(ml, {
+      radius: metersToCrsRadius(PHYSICS.MIN_RANGE, currentEntry),
+      color: "rgba(255,92,92,0.85)", weight: 1.6, dashArray: "5 4", fill: true,
+      fillColor: "#ff5c5c", fillOpacity: 0.08, interactive: false,
+    }).addTo(rangeLayer);
+  } else if (mortarMarker) {
+    map.removeLayer(mortarMarker);
+    mortarMarker = null;
+  }
+
+  if (targetM) {
+    const tl = metersToLatLng(targetM.x, targetM.y, currentEntry);
+    if (!targetMarker) {
+      targetMarker = L.marker(tl, {
+        draggable: true,
+        icon: L.divIcon({
+          className: "pin-wrap",
+          html: '<div class="target-dot">T</div>',
+          iconSize: [36, 36],
+          iconAnchor: [18, 18],
+        }),
+      }).addTo(map);
+      targetMarker.on("drag", (e) => {
+        targetM = latLngToMeters(e.target.getLatLng(), currentEntry);
+        updateCoordHud("目标", targetM);
+        updateCalculation(false);
+      });
+    } else if (syncPins) {
+      targetMarker.setLatLng(tl);
+    }
+  } else if (targetMarker) {
+    map.removeLayer(targetMarker);
+    targetMarker = null;
+  }
+}
+
+function drawProfile(dist, hMortar, dh, res, blocked) {
+  const cv = document.getElementById("profileCanvas");
+  const rect = cv.getBoundingClientRect();
+  if (rect.width < 10 || rect.height < 10) return;
+  const dpr = window.devicePixelRatio || 1;
+  const w = Math.floor(rect.width);
+  const h = Math.floor(rect.height);
+  cv.width = w * dpr;
+  cv.height = h * dpr;
+  const ctx = cv.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  const padL = 32, padR = 12, padT = 14, padB = 22;
+  const pw = w - padL - padR, ph = h - padT - padB;
+
+  if (!mortarM || !targetM || !dist || !res || typeof res.u !== "number") {
+    ctx.fillStyle = "#5c6e84";
+    ctx.font = "12px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("标出炮位与目标后显示弹道剖面", w / 2, h / 2 + 4);
+    return;
+  }
+
+  const useAutoTerrain = dhMode === "auto" && elevView && currentEntry.elevation;
+  const N = 72;
+  const terrain = [];
+  const traj = [];
+  let minZ = Infinity, maxZ = -Infinity;
+  for (let i = 0; i <= N; i++) {
+    const frac = i / N;
+    const xi = dist * frac;
+    const mx = mortarM.x + (targetM.x - mortarM.x) * frac;
+    const my = mortarM.y + (targetM.y - mortarM.y) * frac;
+    const zt = useAutoTerrain
+      ? sampleElevation(mx, my, currentEntry)
+      : (hMortar + dh * frac);
+    const zp = hMortar + xi * res.u - (xi * xi * (1 + res.u * res.u)) / (2 * PHYSICS.R_MAX);
+    terrain.push({ xi, z: zt });
+    traj.push({ xi, z: zp });
+    minZ = Math.min(minZ, zt, zp);
+    maxZ = Math.max(maxZ, zt, zp);
+  }
+  const span = Math.max(40, maxZ - minZ);
+  minZ -= span * 0.08;
+  maxZ += span * 0.1;
+
+  const toX = (xi) => padL + (xi / dist) * pw;
+  const toY = (z) => padT + ph - ((z - minZ) / (maxZ - minZ)) * ph;
+
+  ctx.strokeStyle = "rgba(255,255,255,0.06)";
+  ctx.lineWidth = 1;
+  [0, 0.5, 1].forEach((f) => {
+    const gy = padT + ph * f;
+    ctx.beginPath(); ctx.moveTo(padL, gy); ctx.lineTo(w - padR, gy); ctx.stroke();
+  });
+
+  ctx.beginPath();
+  ctx.moveTo(toX(0), padT + ph);
+  terrain.forEach((p) => ctx.lineTo(toX(p.xi), toY(p.z)));
+  ctx.lineTo(toX(dist), padT + ph);
+  ctx.closePath();
+  ctx.fillStyle = "rgba(100,120,145,0.28)";
+  ctx.fill();
+  ctx.strokeStyle = "rgba(148,169,194,0.85)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  terrain.forEach((p, idx) => idx ? ctx.lineTo(toX(p.xi), toY(p.z)) : ctx.moveTo(toX(p.xi), toY(p.z)));
+  ctx.stroke();
+
+  ctx.strokeStyle = blocked ? "#ffb020" : (res.valid ? "#38e59d" : "#ff5c5c");
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  traj.forEach((p, idx) => idx ? ctx.lineTo(toX(p.xi), toY(p.z)) : ctx.moveTo(toX(p.xi), toY(p.z)));
+  ctx.stroke();
+
+  if (blocked) {
+    const bx = toX(blocked.xi), by = toY(blocked.zTerrain);
+    ctx.strokeStyle = "#ff5c5c"; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(bx - 5, by - 5); ctx.lineTo(bx + 5, by + 5); ctx.moveTo(bx + 5, by - 5); ctx.lineTo(bx - 5, by + 5); ctx.stroke();
+  }
+
+  ctx.fillStyle = "#8496ab";
+  ctx.font = "10px sans-serif";
+  ctx.textAlign = "right";
+  ctx.fillText(`${Math.round(maxZ)}m`, padL - 4, padT + 6);
+  ctx.fillText(`${Math.round(minZ)}m`, padL - 4, padT + ph);
+  ctx.textAlign = "left";
+  ctx.fillText("0m", padL, h - 6);
+  ctx.textAlign = "right";
+  ctx.fillText(`${Math.round(dist)}m`, w - padR, h - 6);
+}
+
+function updateCalculation(syncPins = true) {
+  refreshMarkersAndRings(syncPins);
+  const outDial = document.getElementById("outDial");
+  const outDist = document.getElementById("outDist");
+  const outBearing = document.getElementById("outBearing");
+  const outTime = document.getElementById("outTime");
+  const outApex = document.getElementById("outApex");
+  const statusEl = document.getElementById("statusText");
+  const dhLabel = document.getElementById("dhValLabel");
+  const outElev = document.getElementById("outElev");
+  const mobilePill = document.getElementById("mobilePill");
+
+  if (!currentEntry || !mortarM || !targetM) {
+    lastResult = null;
+    outDial.textContent = outDist.textContent = outBearing.textContent = outTime.textContent = outApex.textContent = "--";
+    outDial.className = "v ok";
+    statusEl.className = "small";
+    statusEl.textContent = mortarM ? "已标炮位，请在地图上点击目标位置" : "请在地图上标记炮位与目标";
+    mobilePill.style.display = "none";
+    const manualDh = parseFloat(document.getElementById("dhInput").value) || 0;
+    dhLabel.textContent = `${manualDh >= 0 ? "+" : ""}${manualDh} m`;
+    drawProfile(0, 0, 0, null, null);
+    return;
+  }
+
+  const dx = targetM.x - mortarM.x;
+  const dy = targetM.y - mortarM.y;
+  const dist = Math.hypot(dx, dy);
+  const bearing = ((Math.atan2(dx, -dy) * 180) / Math.PI + 360) % 360;
+
+  let hMortar = 0, hTarget = 0, dh = 0;
+  if (dhMode === "auto" && elevView && currentEntry.elevation) {
+    hMortar = sampleElevation(mortarM.x, mortarM.y, currentEntry);
+    hTarget = sampleElevation(targetM.x, targetM.y, currentEntry);
+    dh = hTarget - hMortar;
+    outElev.textContent = `炮位海拔 ${hMortar.toFixed(1)}m ｜ 目标海拔 ${hTarget.toFixed(1)}m`;
+  } else {
+    dh = parseFloat(document.getElementById("dhInput").value) || 0;
+    hTarget = dh;
+    outElev.textContent = "当前为手动高低差模式（正值低打高，负值高打低）。";
+  }
+  dhLabel.textContent = `${dh >= 0 ? "+" : ""}${Math.round(dh)} m`;
+
+  const res = solveMortar(dist, dh);
+  const blocked = (dhMode === "auto" && elevView && res.u) ? checkOcclusion(mortarM, targetM, hMortar, res, currentEntry) : null;
+
+  outDist.textContent = `${dist.toFixed(1)} m`;
+  outBearing.textContent = `${bearing.toFixed(1)}°`;
+  outTime.textContent = res.time ? `${res.time.toFixed(1)} s` : "--";
+  outApex.textContent = res.apexRel ? `+${Math.round(res.apexRel)} m` : "--";
+
+  const ml = metersToLatLng(mortarM.x, mortarM.y, currentEntry);
+  const tl = metersToLatLng(targetM.x, targetM.y, currentEntry);
+  const lineColor = blocked ? "#ffb020" : (res.valid ? "#38e59d" : "#ff5c5c");
+  firingLine = L.polyline([ml, tl], { color: lineColor, weight: 2.2, opacity: 0.9, interactive: false }).addTo(map);
+
+  if (blocked) {
+    const bl = metersToLatLng(blocked.x, blocked.y, currentEntry);
+    blockMarker = L.marker(bl, {
+      interactive: false,
+      icon: L.divIcon({
+        className: "pin-wrap",
+        html: '<div class="block-dot">✕</div>',
+        iconSize: [20, 20],
+        iconAnchor: [10, 10],
+      }),
+    }).addTo(map);
+  }
+
+  mobilePill.style.display = "inline-flex";
+  if (res.valid && !blocked) {
+    outDial.textContent = `${Math.round(res.dial)} m`;
+    outDial.className = "v ok";
+    statusEl.className = "small ok";
+    statusEl.textContent = `可射击｜方位 ${bearing.toFixed(1)}°，密位 ${Math.round(res.dial)}m，预计飞行 ${res.time.toFixed(1)}s`;
+    mobilePill.className = "mobile-pill";
+    mobilePill.textContent = `密位 ${Math.round(res.dial)}m · ${bearing.toFixed(0)}°`;
+  } else if (res.valid && blocked) {
+    outDial.textContent = `${Math.round(res.dial)} m`;
+    outDial.className = "v warn";
+    statusEl.className = "small warn";
+    statusEl.textContent = `预警：前方约 ${Math.round(blocked.xi)}m 处可能撞山遮挡，建议换炮位！`;
+    mobilePill.className = "mobile-pill warn";
+    mobilePill.textContent = `遮挡 ${Math.round(res.dial)}m · ${bearing.toFixed(0)}°`;
+  } else {
+    outDial.textContent = res.dial ? `${Math.round(res.dial)} m` : "不可达";
+    outDial.className = "v bad";
+    statusEl.className = "small bad";
+    statusEl.textContent = res.reason;
+    mobilePill.className = "mobile-pill bad";
+    mobilePill.textContent = `${res.dial ? Math.round(res.dial) + "m 超限" : "不可达"} · ${bearing.toFixed(0)}°`;
+  }
+
+  lastResult = { dist, bearing, dh, res, blocked };
+  drawProfile(dist, hMortar, dh, res, blocked);
+}
+
+// ========== 地图加载 ==========
+async function loadMap(mapId, restoreState = null) {
+  const entry = manifest.maps.find((m) => m.id === mapId) || manifest.maps[0];
+  if (!entry) return;
+  currentEntry = entry;
+  document.getElementById("mapSelect").value = entry.id;
+  document.getElementById("mapMeta").textContent =
+    `${entry.mapSize / 1000}×${entry.mapSize / 1000} km ｜ 原生 ${entry.origW}px (z0–z${entry.maxZoom})`
+    + (entry.versionNote ? ` ｜ ${entry.versionNote}` : "");
+
+  if (map) { map.remove(); map = null; }
+  mortarMarker = targetMarker = blockMarker = firingLine = null;
+  elevView = null;
+
+  const scaleFactor = Math.pow(2, entry.maxZoom);
+  const bounds = L.latLngBounds(
+    [-(entry.origH / scaleFactor), 0],
+    [0, entry.origW / scaleFactor]
+  );
+  currentBounds = bounds;
+
+  map = L.map("map", {
+    crs: L.CRS.Simple,
+    minZoom: -3,
+    maxZoom: entry.maxZoom + 2,
+    zoomSnap: 0.25,
+    zoomDelta: 0.5,
+    wheelPxPerZoomLevel: 90,
+    maxBounds: bounds.pad(0.25),
+    maxBoundsViscosity: 0.7,
+    attributionControl: false,
+  });
+
+  const base = CONFIG.tileBaseUrl.replace(/\/+$/, "");
+  const ext = entry.format || "webp";
+  L.tileLayer(`${base}/${entry.id}/tiles/{z}/{x}/{y}.${ext}`, {
+    tileSize: entry.tileSize,
+    minZoom: -3,
+    minNativeZoom: 0,
+    maxNativeZoom: entry.maxZoom,
+    maxZoom: entry.maxZoom + 2,
+    bounds,
+    noWrap: true,
+    errorTileUrl: "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+  }).addTo(map);
+
+  rangeLayer = L.layerGroup().addTo(map);
+  map.invalidateSize({ pan: false });
+  applyFitAndMinZoom(true);
+
+  map.on("zoomend", updateZoomText);
+
+  map.on("mousemove", (e) => {
+    if (isCoarsePointer()) return;
+    updateCoordHud("坐标", latLngToMeters(e.latlng, entry));
+  });
+
+  map.on("click", (e) => {
+    const pt = latLngToMeters(e.latlng, entry);
+    let label = "炮位";
+    if (clickMode === "mortar") {
+      mortarM = pt;
+      label = "炮位";
+    } else if (clickMode === "target") {
+      targetM = pt;
+      label = "目标";
+    } else {
+      if (!mortarM || (mortarM && targetM)) {
+        mortarM = pt;
+        targetM = null;
+        label = "炮位";
+      } else {
+        targetM = pt;
+        label = "目标";
+      }
+    }
+    updateCoordHud(label, pt);
+    updateCalculation();
+  });
+
+  mortarM = restoreState?.m || null;
+  targetM = restoreState?.t || null;
+
+  const toggleWrap = document.getElementById("dhToggleWrap");
+  if (entry.elevation && entry.elevation.file) {
+    try {
+      const resp = await fetch(`${base}/${entry.id}/${entry.elevation.file}`);
+      if (resp.ok) {
+        const buf = await resp.arrayBuffer();
+        elevView = new DataView(buf);
+        toggleWrap.style.display = "flex";
+        if (restoreState?.hasExplicitDh) {
+          syncManualDh(restoreState.dh);
+          setDhMode("manual");
+        } else {
+          setDhMode("auto");
+        }
+      } else {
+        toggleWrap.style.display = "none";
+        setDhMode("manual");
+      }
+    } catch {
+      toggleWrap.style.display = "none";
+      setDhMode("manual");
+    }
+  } else {
+    toggleWrap.style.display = "none";
+    if (restoreState?.hasExplicitDh) syncManualDh(restoreState.dh);
+    setDhMode("manual");
+  }
+
+  hideOverlay();
+  setDefaultHoverTip();
+  updateCalculation();
+}
+
+// ========== 音效与协同 ==========
+function beep(freq = 880, ms = 110) {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.frequency.value = freq;
+    gain.gain.value = 0.08;
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start();
+    setTimeout(() => osc.stop(), ms);
+  } catch {}
+}
+
+document.getElementById("expandMapBtn").addEventListener("click", () => {
+  const expanded = document.body.classList.toggle("map-expanded");
+  document.getElementById("expandMapBtn").textContent = expanded ? "返回面板" : "展开地图";
+  requestAnimationFrame(() => {
+    syncViewportHeight(true);
+    if (map) {
+      map.invalidateSize({ pan: false });
+      applyFitAndMinZoom(!(mortarM && targetM));
+    }
+    if (!expanded) updateCalculation(false);
+  });
+});
+
+document.getElementById("copyClanBtn").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(CLAN_INFO.qqGroup);
+    showToast(`已复制 ${CLAN_INFO.name} 公会QQ群：${CLAN_INFO.qqGroup}`);
+  } catch {
+    prompt(`请复制 ${CLAN_INFO.name} 公会QQ群号：`, CLAN_INFO.qqGroup);
+  }
+});
+
+document.getElementById("fireBtn").addEventListener("click", () => {
+  const btn = document.getElementById("fireBtn");
+  if (countdownTimer) {
+    clearInterval(countdownTimer);
+    countdownTimer = null;
+    btn.textContent = "发射倒计时";
+    return;
+  }
+  if (!lastResult || !lastResult.res.time) {
+    showToast("请先标定可发射目标");
+    return;
+  }
+  let left = lastResult.res.time;
+  let lastBeep = -1;
+  beep(660, 120);
+  const start = performance.now();
+  const total = left;
+  countdownTimer = setInterval(() => {
+    left = total - (performance.now() - start) / 1000;
+    if (left <= 0) {
+      clearInterval(countdownTimer);
+      countdownTimer = null;
+      btn.textContent = "弹着！";
+      beep(1320, 260);
+      setTimeout(() => { if (!countdownTimer) btn.textContent = "发射倒计时"; }, 1400);
+      return;
+    }
+    const sec = Math.ceil(left);
+    if (sec <= 3 && sec !== lastBeep) {
+      lastBeep = sec;
+      beep(880, 90);
+    }
+    btn.textContent = `弹着 ${left.toFixed(1)}s`;
+  }, 80);
+});
+
+document.getElementById("ttsBtn").addEventListener("click", () => {
+  if (!lastResult || !lastResult.res.valid) {
+    showToast("当前无有效射击诸元");
+    return;
+  }
+  if (!("speechSynthesis" in window)) {
+    showToast("当前浏览器不支持语音播报");
+    return;
+  }
+  const msg = `方位 ${lastResult.bearing.toFixed(0)} 度，密位 ${Math.round(lastResult.res.dial)} 米，飞行 ${lastResult.res.time.toFixed(1)} 秒`
+    + (lastResult.blocked ? "，注意前方地形可能遮挡" : "");
+  const u = new SpeechSynthesisUtterance(msg);
+  u.lang = "zh-CN";
+  window.speechSynthesis.cancel();
+  window.speechSynthesis.speak(u);
+});
+
+document.getElementById("shareBtn").addEventListener("click", async () => {
+  if (!currentEntry || !mortarM || !targetM) {
+    showToast("请先标记炮位与目标");
+    return;
+  }
+  const params = new URLSearchParams();
+  params.set("map", currentEntry.id);
+  params.set("m", `${Math.round(mortarM.x)},${Math.round(mortarM.y)}`);
+  params.set("t", `${Math.round(targetM.x)},${Math.round(targetM.y)}`);
+  if (dhMode === "manual") params.set("dh", String(Math.round(parseFloat(document.getElementById("dhInput").value) || 0)));
+  const url = `${location.origin}${location.pathname}?${params.toString()}`;
+  try {
+    await navigator.clipboard.writeText(url);
+    showToast("坐标链接已复制，发给队友打开即可同步");
+  } catch {
+    prompt("复制此协同链接发给队友：", url);
+  }
+});
+
+// ========== 事件绑定 ==========
+document.getElementById("mapSelect").addEventListener("change", (e) => loadMap(e.target.value));
+document.getElementById("modeAuto").addEventListener("click", () => setClickMode("auto"));
+document.getElementById("modeMortar").addEventListener("click", () => setClickMode("mortar"));
+document.getElementById("modeTarget").addEventListener("click", () => setClickMode("target"));
+document.getElementById("clearBtn").addEventListener("click", () => { mortarM = targetM = null; setDefaultHoverTip(); updateCalculation(); });
+document.getElementById("dhModeAuto").addEventListener("click", () => setDhMode("auto"));
+document.getElementById("dhModeManual").addEventListener("click", () => setDhMode("manual"));
+document.getElementById("dhRange").addEventListener("input", (e) => syncManualDh(e.target.value));
+document.getElementById("dhInput").addEventListener("input", (e) => syncManualDh(e.target.value));
+document.getElementById("dhReset").addEventListener("click", () => syncManualDh(0));
+document.getElementById("dhInput").addEventListener("blur", () => {
+  setTimeout(() => {
+    syncViewportHeight(true);
+    if (map) map.invalidateSize({ pan: false });
+  }, 120);
+});
+
+function handleResize() {
+  syncViewportHeight();
+  if (!isMobileLayout() && document.body.classList.contains("map-expanded")) {
+    document.body.classList.remove("map-expanded");
+    document.getElementById("expandMapBtn").textContent = "展开地图";
+  }
+  if (map) {
+    map.invalidateSize({ pan: false });
+    applyFitAndMinZoom(false);
+  }
+  updateCalculation(false);
+}
+window.addEventListener("resize", handleResize);
+window.addEventListener("orientationchange", () => setTimeout(handleResize, 220));
+
+// ========== 启动 ==========
+function parseUrlState() {
+  const sp = new URLSearchParams(location.search);
+  const parsePt = (str) => {
+    if (!str) return null;
+    const [x, y] = str.split(",").map(Number);
+    return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
+  };
+  return {
+    mapId: sp.get("map"),
+    m: parsePt(sp.get("m")),
+    t: parsePt(sp.get("t")),
+    hasExplicitDh: sp.has("dh"),
+    dh: parseFloat(sp.get("dh")) || 0,
+  };
+}
+
+async function init() {
+  try {
+    const resp = await fetch(CONFIG.manifestUrl, { cache: "no-cache" });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    manifest = await resp.json();
+    if (!manifest.maps || manifest.maps.length === 0) throw new Error("清单为空");
+
+    const sel = document.getElementById("mapSelect");
+    sel.innerHTML = "";
+    manifest.maps.forEach((m) => {
+      const opt = document.createElement("option");
+      opt.value = m.id;
+      opt.textContent = m.name;
+      sel.appendChild(opt);
+    });
+
+    const st = parseUrlState();
+    const initialId = st.mapId && manifest.maps.some((m) => m.id === st.mapId)
+      ? st.mapId
+      : manifest.maps[0].id;
+    await loadMap(initialId, st);
+  } catch (err) {
+    showOverlay(
+      "未读取到 maps/manifest.json",
+      `1. 请确认仓库已通过 GitHub Actions 完成切图并成功部署至 Pages。<br/><br/>`
+      + `2. 若在本地调试，请勿直接双击 HTML，请在项目根目录运行：<br/><code>python -m http.server 8080</code>，然后访问 <code>http://localhost:8080</code><br/><br/>`
+      + `<span style="color:#ff8a8a;">错误详情：${String(err)}</span>`
+    );
+  }
+}
+
+init();
+</script>
+</body>
+</html>
